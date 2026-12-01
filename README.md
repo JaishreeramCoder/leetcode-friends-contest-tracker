@@ -5,8 +5,8 @@ A Chrome extension that enhances the LeetCode contest ranking page by allowing y
 ## Features
 
 * ⭐ **Add Friends**: Click the star icon next to the username of the user's LeetCode profile page.
-* 📊 **Friends Tab**: A dedicated "Friends" button on the contest ranking page to toggle and display only your followed friends' performance.
-* 💬 **Fetching Modal**: If no friend rankings are cached yet, clicking **Friends** displays a modal prompting the user to wait a few seconds while data loads.
+* 📊 **Friends Tab**: A dedicated "Friends" button on the contest ranking page to toggle and display only your followed friends' performance. Works with both LeetCode ranking layouts (see [Supported ranking layouts](#supported-ranking-layouts)).
+* 💬 **Status Dialogs**: Clicking **Friends** never spins forever. Depending on the situation you get: a *fetching* spinner (while standings load), *No friends added yet*, *No friends in this contest*, or *Couldn't fetch standings* (with a hint to reload).
 * ⚡ **Fast Data Fetch**: Concurrently retrieves up to 12,500 rankings (first 500 pages) in \~100 seconds using batched asynchronous requests.
 * 💾 **Local Storage**: Caches contest rankings and friend lists in Chrome's local storage for instant reloads.
 * 🌐 **Country Flags**: Displays country emojis next to your friends' usernames for easy identification.
@@ -53,7 +53,9 @@ git clone https://github.com/JaishreeramCoder/leetcode-friends-contest-tracker.g
    * Click the ⭐ icon next to a username to follow.
 2. **View friends in contest**:
 
-   * Go to any LeetCode contest ranking page (e.g., `https://leetcode.com/contest/biweekly-contest-156/ranking/1/?region=global_v2`), find the new **Friends** button between the Global and LLM buttons.
+   * Go to any LeetCode contest ranking page (e.g., `https://leetcode.com/contest/biweekly-contest-156/ranking/1/?region=global_v2`) and find the **Friends** button:
+     * **Newer contests** – a small **Global | Friends** switch appears on the left of the participants / AK counters.
+     * **Older contests** – the **Friends** tab appears between the **Global** and **LLM** tabs.
    * Click **Friends**:
 
      * If data is already cached, it filters and displays only your followed users.
@@ -89,13 +91,31 @@ git clone https://github.com/JaishreeramCoder/leetcode-friends-contest-tracker.g
   * Converts UNIX timestamps to IST finish times and calculates `hh:mm:ss` durations.
   * Maps country names (e.g., "United States") to flag emojis via a predefined lookup.
   * Builds a table mirroring LeetCode's style (alternating row colors) and appends under the Friends tab.
-* **Fetching Modal**:
+* **Status Dialogs** (`getFriendsStatus()` / `showFriendsStatusDialog()`):
 
-  * If no cache exists, renders a modal overlay informing the user that results are being fetched.
-  * Dismisses automatically once initial data batch completes.
+  * `loading` – a crawl for the current friends is pending/running (spinner). A crawl is started right away if none is running.
+  * `no-friends` – the friends list is empty.
+  * `none-participated` – every current friend was crawled (`crawledSlugs`) and none appeared in the top 12,500.
+  * `error` – the last crawl failed and none is running.
+  * The dialog re-evaluates automatically when storage changes and closes itself once a table can be shown.
+* **Auto-refresh**: each open ranking tab re-crawls every 5 minutes (`CRAWL_INTERVAL_MS`). While the Friends table is on screen it redraws by itself when fresh data lands. Adding a friend mid-contest (even from a profile in another tab) starts a crawl immediately and the new friend shows up when it finishes.
+* **Strict gating**: `RANKING_PATH_RE` in `content.js` restricts all ranking logic to `/contest/weekly-contest-N/ranking/` and `/contest/biweekly-contest-N/ranking/`; everything else is left untouched.
 * **Tab Toggle Logic**:
 
-  * Hides Global and LLM sections when Friends is active, updating `data-state`, `aria-state`, and `tabIndex` for proper keyboard accessibility.
+  * Hides Global and LLM sections when Friends is active, updating `data-state`, `aria-state`, and `tabIndex` for proper keyboard accessibility (legacy layout) or `data-state` / `aria-pressed` (new switch).
+  * Re-mounts itself if LeetCode's React re-renders the header, and resets to Global when you hop to another contest without a page reload.
+
+### Supported ranking layouts
+
+LeetCode removed the LLM section from the ranking page of newer contests, which also removed the `Global | LLM` tab group the extension used to hook into. `content.js` therefore detects the layout at runtime (`detectLayout()`):
+
+| Layout | How it is detected | What the extension does |
+| --- | --- | --- |
+| **Legacy** (older contests) | A `Global` tab button / `role="tablist"` next to the stats block | Injects a **Friends** tab before **LLM** (original behaviour) |
+| **Modern** (newer contests) | Stats block (users icon + `AK!` counter) present, **no** tab group | Mounts its own **Global \| Friends** switch left of the stats block |
+| **Fallback** | Neither anchor found within ~3s | Mounts the switch just above the ranking table |
+
+The Friends table itself (`showFriendsView`) only relies on the `Rank` / `Name` header cells and is shared by all layouts. If LeetCode changes its markup again, only the small anchor finders at the top of the "LAYOUT DETECTION" section in `content.js` should need touching.
 
 ### 3. Background Script & Proxies
 
