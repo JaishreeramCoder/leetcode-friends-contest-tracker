@@ -1,6 +1,6 @@
 {
   "name": "LeetCode Friends Rank Checker",
-  "version": "0.0.1",
+  "version": "1.0.1",
   "description": "Adds a “Friends” tab to LeetCode contest leaderboards for tracking and comparing friends’ live ranks, scores, and submission times",
   "manifest_version": 3,
 
